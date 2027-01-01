@@ -386,17 +386,46 @@
       cursor: not-allowed;
     }
 
-    /* Chart Card */
-    .chart-header {
+    /* Route Trail Card */
+    .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: var(--s2);
+      gap: var(--s1);
     }
-    .chart-title {
+    .card-title {
       font-size: var(--t-body);
       font-weight: 600;
     }
+    .trail-frame {
+      position: relative;
+      width: 100%;
+      height: 224px;
+      border-radius: var(--r-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--glass-border);
+      overflow: hidden;
+    }
+    #trail-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .trail-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--s3);
+      font-size: var(--t-meta);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Chart Card */
     .bar-chart {
       display: flex;
       align-items: flex-end;
@@ -672,9 +701,21 @@
         </button>
       </div>
 
+      <!-- Live GPS Trail Map Card -->
       <div class="glass-card">
-        <div class="chart-header">
-          <span class="chart-title" data-i18n="hourlyTitle">हाल की गतिविधि</span>
+        <div class="card-header">
+          <span class="card-title" data-i18n="trailTitle">लाइव रास्ता</span>
+          <span id="repeat-label" class="label-meta">—</span>
+        </div>
+        <div class="trail-frame">
+          <canvas id="trail-canvas" aria-label="Live GPS route trail"></canvas>
+          <div id="trail-empty" class="trail-empty" data-i18n="trailEmpty">GPS शुरू होने पर पॉइंटर और पीछे लाइन यहाँ बनेगी</div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-header">
+          <span class="card-title" data-i18n="hourlyTitle">हाल की गतिविधि</span>
           <span id="peak-label" class="label-meta">—</span>
         </div>
         <div id="bar-chart" class="bar-chart" aria-label="Hourly steps"></div>
@@ -747,7 +788,7 @@
   <div id="reset-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
     <div class="modal-sheet">
       <h3 id="reset-modal-title" class="modal-title" data-i18n="resetConfirmTitle">कदम रीसेट करें?</h3>
-      <p class="modal-body" data-i18n="resetConfirmBody">सभी गिने हुए कदम, दूरी और इतिहास शून्य हो जाएगा।</p>
+      <p class="modal-body" data-i18n="resetConfirmBody">सभी गिने हुए कदम, दूरी, रास्ता और इतिहास शून्य हो जाएगा।</p>
       <div class="modal-actions">
         <button id="btn-cancel-reset" class="modal-btn cancel" type="button" data-i18n="cancel">रद्द करें</button>
         <button id="btn-confirm-reset" class="modal-btn confirm" type="button" data-i18n="confirmReset">हाँ, रीसेट करें</button>
@@ -761,6 +802,8 @@
       const STRIDE_METERS = 0.75;      // Average walking step length
       const MAX_ACCURACY_METERS = 35;  // Ignore coarse/noisy GPS fixes
       const MAX_SPEED_MPS = 5.0;       // Ignore vehicle/teleport spikes (~18 km/h)
+      const VISIT_CELL_METERS = 8.0;   // Cell size for counting repeated visits
+      const MAX_PATH_POINTS = 1500;
 
       const I18N = {
         hi: {
@@ -782,6 +825,10 @@
           startGps: "GPS शुरू करें",
           pauseGps: "GPS रोकें",
           reset: "रीसेट",
+          trailTitle: "लाइव रास्ता",
+          trailEmpty: "GPS शुरू होने पर पॉइंटर और पीछे लाइन यहाँ बनेगी",
+          repeatLabel: "अधिकतम: {n}×",
+          singlePass: "1 बार",
           hourlyTitle: "हाल की गतिविधि",
           peakLabel: "पीक: {n}",
           historyTitle: "इतिहास",
@@ -791,7 +838,7 @@
           emptyHistory: "अभी कोई रिकॉर्ड नहीं है।",
           stepsUnit: "{n} कदम",
           resetConfirmTitle: "कदम रीसेट करें?",
-          resetConfirmBody: "सभी गिने हुए कदम, दूरी और इतिहास शून्य हो जाएगा।",
+          resetConfirmBody: "सभी गिने हुए कदम, दूरी, रास्ता और इतिहास शून्य हो जाएगा।",
           cancel: "रद्द करें",
           confirmReset: "हाँ, रीसेट करें"
         },
@@ -814,6 +861,10 @@
           startGps: "Start GPS",
           pauseGps: "Pause GPS",
           reset: "Reset",
+          trailTitle: "Live Route",
+          trailEmpty: "Your pointer and trail line will appear here",
+          repeatLabel: "Max: {n}×",
+          singlePass: "1 pass",
           hourlyTitle: "Recent Activity",
           peakLabel: "Peak: {n}",
           historyTitle: "History",
@@ -823,7 +874,7 @@
           emptyHistory: "No walks recorded yet.",
           stepsUnit: "{n} steps",
           resetConfirmTitle: "Reset steps?",
-          resetConfirmBody: "All counted steps, distance, and history will be cleared.",
+          resetConfirmBody: "All counted steps, distance, route trail, and history will be cleared.",
           cancel: "Cancel",
           confirmReset: "Reset"
         }
@@ -833,6 +884,7 @@
         distanceMeters: 0,
         steps: 0,
         events: [], // { steps: number, dist: number, ts: number }
+        path: [],   // { lat: number, lng: number, ts: number }
         lang: "hi",
         theme: "dark"
       };
@@ -844,6 +896,8 @@
       let lastAccuracy = null;
       let gpsStatus = "off"; // off | searching | active | weak | denied | unavailable | timeout
       let currentView = "home";
+      let pulsePhase = 0;
+      let pulseRaf = null;
 
       function loadState() {
         try {
@@ -854,6 +908,7 @@
               state.distanceMeters = Number(parsed.distanceMeters) || 0;
               state.steps = Number(parsed.steps) || 0;
               state.events = Array.isArray(parsed.events) ? parsed.events : [];
+              state.path = Array.isArray(parsed.path) ? parsed.path : [];
               state.lang = parsed.lang === "en" ? "en" : "hi";
               state.theme = parsed.theme === "light" ? "light" : "dark";
             }
@@ -901,6 +956,262 @@
         return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       }
 
+      function projectPoints(path) {
+        if (!path.length) return [];
+        const origin = path[0];
+        const cosLat = Math.cos((origin.lat * Math.PI) / 180);
+        return path.map(p => ({
+          x: (p.lng - origin.lng) * cosLat * 111320,
+          y: (p.lat - origin.lat) * 111320
+        }));
+      }
+
+      function computeVisitCounts(pts) {
+        const cellVisits = new Map();
+        const cellCenters = new Map();
+        let prevKey = null;
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const cx = Math.floor(p.x / VISIT_CELL_METERS);
+          const cy = Math.floor(p.y / VISIT_CELL_METERS);
+          const key = `${cx},${cy}`;
+          if (key !== prevKey) {
+            const count = (cellVisits.get(key) || 0) + 1;
+            cellVisits.set(key, count);
+            if (!cellCenters.has(key)) {
+              cellCenters.set(key, { x: p.x, y: p.y });
+            } else {
+              const c = cellCenters.get(key);
+              c.x = (c.x + p.x) * 0.5;
+              c.y = (c.y + p.y) * 0.5;
+            }
+            prevKey = key;
+          }
+        }
+        return { cellVisits, cellCenters };
+      }
+
+      function pickNiceScale(metersPerPx) {
+        const targetMeters = metersPerPx * 64;
+        const steps = [5, 10, 20, 25, 50, 100, 200, 500, 1000];
+        for (const s of steps) {
+          if (s >= targetMeters) return s;
+        }
+        return 1000;
+      }
+
+      function renderTrail() {
+        const canvas = document.getElementById("trail-canvas");
+        const emptyEl = document.getElementById("trail-empty");
+        const repeatLabel = document.getElementById("repeat-label");
+        if (!canvas) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width));
+        const h = Math.max(1, Math.round(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const isDark = state.theme === "dark";
+        const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(10,10,12,0.06)";
+        const lineBase = isDark ? "rgba(245,245,245,0.42)" : "rgba(10,10,12,0.34)";
+        const lineHot = isDark ? "rgba(245,245,245,0.92)" : "rgba(10,10,12,0.88)";
+        const fg = isDark ? "#f5f5f5" : "#0a0a0c";
+        const bgDot = isDark ? "#0a0a0c" : "#ffffff";
+        const metaColor = isDark ? "rgba(245,245,245,0.52)" : "rgba(10,10,12,0.52)";
+
+        // Subtle 24px grid
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = 24; gx < w; gx += 24) {
+          ctx.moveTo(gx + 0.5, 0);
+          ctx.lineTo(gx + 0.5, h);
+        }
+        for (let gy = 24; gy < h; gy += 24) {
+          ctx.moveTo(0, gy + 0.5);
+          ctx.lineTo(w, gy + 0.5);
+        }
+        ctx.stroke();
+
+        if (!state.path.length) {
+          emptyEl.style.display = "flex";
+          repeatLabel.textContent = "—";
+          return;
+        }
+        emptyEl.style.display = "none";
+
+        const pts = projectPoints(state.path);
+        const { cellVisits, cellCenters } = computeVisitCounts(pts);
+        let maxVisits = 1;
+        cellVisits.forEach(v => { if (v > maxVisits) maxVisits = v; });
+
+        repeatLabel.textContent = maxVisits > 1
+          ? t("repeatLabel").replace("{n}", String(maxVisits))
+          : t("singlePass");
+
+        // Compute bounds
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const spanX = Math.max(24, maxX - minX);
+        const spanY = Math.max(24, maxY - minY);
+        const midX = (minX + maxX) * 0.5;
+        const midY = (minY + maxY) * 0.5;
+        const pad = 28;
+        const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+
+        const toScreen = (p) => ({
+          sx: w * 0.5 + (p.x - midX) * scale,
+          sy: h * 0.5 - (p.y - midY) * scale
+        });
+
+        // Draw trail segments (brighter/thicker on revisited cells)
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let i = 1; i < pts.length; i++) {
+          const a = toScreen(pts[i - 1]);
+          const b = toScreen(pts[i]);
+          const cx = Math.floor(pts[i].x / VISIT_CELL_METERS);
+          const cy = Math.floor(pts[i].y / VISIT_CELL_METERS);
+          const visits = cellVisits.get(`${cx},${cy}`) || 1;
+
+          ctx.beginPath();
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(b.sx, b.sy);
+          if (visits >= 2) {
+            ctx.strokeStyle = lineHot;
+            ctx.lineWidth = Math.min(5, 2.5 + (visits - 1) * 0.8);
+          } else {
+            ctx.strokeStyle = lineBase;
+            ctx.lineWidth = 2.5;
+          }
+          ctx.stroke();
+        }
+
+        // Draw Start marker (hollow ring)
+        const start = toScreen(pts[0]);
+        ctx.beginPath();
+        ctx.arc(start.sx, start.sy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = bgDot;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = lineBase;
+        ctx.stroke();
+
+        // Draw Repeat badges (2×, 3×...)
+        ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        let badgesDrawn = 0;
+        cellVisits.forEach((count, key) => {
+          if (count < 2 || badgesDrawn >= 8) return;
+          const center = cellCenters.get(key);
+          const sp = toScreen(center);
+          const label = `${count}×`;
+          const bw = 24;
+          const bh = 16;
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.roundRect(sp.sx - bw / 2, sp.sy - bh - 6, bw, bh, 8);
+          ctx.fill();
+          ctx.fillStyle = bgDot;
+          ctx.fillText(label, sp.sx, sp.sy - bh / 2 - 5.5);
+          badgesDrawn++;
+        });
+
+        // Draw Live Probe at latest point
+        const cur = toScreen(pts[pts.length - 1]);
+        const pulse = isTracking ? 0.5 + 0.5 * Math.sin(pulsePhase) : 0;
+        const haloR = isTracking ? 10 + pulse * 10 : 10;
+
+        ctx.beginPath();
+        ctx.arc(cur.sx, cur.sy, haloR, 0, Math.PI * 2);
+        ctx.fillStyle = isDark
+          ? `rgba(245,245,245,${isTracking ? 0.22 - pulse * 0.14 : 0.14})`
+          : `rgba(10,10,12,${isTracking ? 0.18 - pulse * 0.11 : 0.12})`;
+        ctx.fill();
+
+        // Direction chevron if moved
+        if (pts.length >= 2) {
+          const prev = toScreen(pts[pts.length - 2]);
+          const dx = cur.sx - prev.sx;
+          const dy = cur.sy - prev.sy;
+          const len = Math.hypot(dx, dy);
+          if (len > 1) {
+            const angle = Math.atan2(dy, dx);
+            ctx.save();
+            ctx.translate(cur.sx, cur.sy);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.moveTo(11, 0);
+            ctx.lineTo(4, -4);
+            ctx.lineTo(4, 4);
+            ctx.closePath();
+            ctx.fillStyle = fg;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Solid probe core
+        ctx.beginPath();
+        ctx.arc(cur.sx, cur.sy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = fg;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = bgDot;
+        ctx.stroke();
+
+        // Scale bar bottom-left
+        const metersPerPx = 1 / scale;
+        const barMeters = pickNiceScale(metersPerPx);
+        const barPx = Math.max(24, Math.min(96, barMeters * scale));
+        const bx = 12;
+        const by = h - 12;
+        ctx.strokeStyle = metaColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 3);
+        ctx.lineTo(bx, by);
+        ctx.lineTo(bx + barPx, by);
+        ctx.lineTo(bx + barPx, by - 3);
+        ctx.stroke();
+        ctx.fillStyle = metaColor;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.font = "500 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(barMeters >= 1000 ? `${barMeters / 1000} km` : `${barMeters} m`, bx, by - 5);
+      }
+
+      function ensurePulseLoop() {
+        if (pulseRaf !== null) return;
+        const tick = () => {
+          if (!isTracking) {
+            pulseRaf = null;
+            renderTrail();
+            return;
+          }
+          pulsePhase += 0.08;
+          if (currentView === "home") renderTrail();
+          pulseRaf = requestAnimationFrame(tick);
+        };
+        pulseRaf = requestAnimationFrame(tick);
+      }
+
       async function requestWakeLock() {
         try {
           if ("wakeLock" in navigator) {
@@ -923,7 +1234,6 @@
       function recordMovement(deltaDist, deltaSteps) {
         const now = Date.now();
         const last = state.events[state.events.length - 1];
-        // Group movement within the same minute to keep history clean
         if (last && now - last.ts < 60000) {
           last.steps += deltaSteps;
           last.dist += deltaDist;
@@ -931,6 +1241,13 @@
         } else {
           state.events.push({ steps: deltaSteps, dist: deltaDist, ts: now });
           if (state.events.length > 200) state.events = state.events.slice(-200);
+        }
+      }
+
+      function pushPathPoint(lat, lng, ts) {
+        state.path.push({ lat, lng, ts });
+        if (state.path.length > MAX_PATH_POINTS) {
+          state.path = state.path.slice(-MAX_PATH_POINTS);
         }
       }
 
@@ -950,7 +1267,9 @@
 
         if (!lastPos) {
           lastPos = { lat: latitude, lng: longitude, ts };
-          renderStatus();
+          pushPathPoint(latitude, longitude, ts);
+          saveState();
+          renderAll(false);
           return;
         }
 
@@ -960,7 +1279,6 @@
         const minThreshold = Math.max(2.0, Math.min(accuracy * 0.35, 6.0));
 
         if (speed > MAX_SPEED_MPS) {
-          // Reset anchor on sudden spike
           lastPos = { lat: latitude, lng: longitude, ts };
           renderStatus();
           return;
@@ -972,6 +1290,7 @@
           state.steps = Math.round(state.distanceMeters / STRIDE_METERS);
           const addedSteps = state.steps - prevSteps;
           lastPos = { lat: latitude, lng: longitude, ts };
+          pushPathPoint(latitude, longitude, ts);
 
           if (addedSteps > 0) {
             recordMovement(dist, addedSteps);
@@ -980,6 +1299,7 @@
             return;
           }
           saveState();
+          renderTrail();
         }
 
         renderStatus();
@@ -1008,6 +1328,7 @@
         lastPos = null;
         gpsStatus = "searching";
         requestWakeLock();
+        ensurePulseLoop();
         renderStatus();
 
         watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, {
@@ -1027,6 +1348,7 @@
         releaseWakeLock();
         if (resetStatus) gpsStatus = "off";
         renderStatus();
+        renderTrail();
       }
 
       function toggleTracking() {
@@ -1040,6 +1362,9 @@
         document.querySelectorAll(".view").forEach(v => {
           v.classList.toggle("active", v.id === "view-" + name);
         });
+        if (name === "home") {
+          requestAnimationFrame(renderTrail);
+        }
         if (pushHistory) {
           try {
             history.pushState({ view: name }, "", "#" + name);
@@ -1123,7 +1448,8 @@
           setTimeout(() => stepEl.classList.remove("bump"), 140);
         }
 
-        document.getElementById("btn-reset").disabled = state.steps === 0 && state.distanceMeters === 0 && state.events.length === 0;
+        document.getElementById("btn-reset").disabled =
+          state.steps === 0 && state.distanceMeters === 0 && state.events.length === 0 && state.path.length === 0;
       }
 
       function renderChart() {
@@ -1185,6 +1511,7 @@
         renderThemeAndLang();
         renderStats(animate);
         renderStatus();
+        renderTrail();
         renderChart();
         renderHistory();
       }
@@ -1202,6 +1529,7 @@
         state.distanceMeters = 0;
         state.steps = 0;
         state.events = [];
+        state.path = [];
         lastAccuracy = null;
         saveState();
         closeResetModal();
@@ -1240,9 +1568,13 @@
         state.theme = state.theme === "dark" ? "light" : "dark";
         saveState();
         renderThemeAndLang();
+        renderTrail();
       });
 
-      // Re-acquire wake lock when returning to tab while tracking
+      window.addEventListener("resize", () => {
+        if (currentView === "home") renderTrail();
+      });
+
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && isTracking) {
           requestWakeLock();
