@@ -11,7 +11,8 @@
        2. 8-point grid: All spacing/padding/gaps in multiples of 8px
        3. 4-size type scale: 64px | 20px | 16px | 12px
        4. Layered glass: Translucent elevated cards + hairline borders
-       5. Ambient light: Pure monochrome obsidian ambient glow (no blue/green)
+       5. Ambient light: Pure monochrome obsidian ambient glow (no blue/green bg)
+       * Explicit user override: Movement trail line highlighted in green.
        ===================================================================== */
 
     :root {
@@ -53,6 +54,10 @@
       --ambient-2: rgba(210, 210, 215, 0.07);
       --modal-backdrop: rgba(0, 0, 0, 0.72);
       --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+      /* Explicit route line highlight color */
+      --trail-green: #22c55e;
+      --trail-green-bright: #4ade80;
     }
 
     html[data-theme="light"] {
@@ -74,6 +79,8 @@
       --ambient-2: rgba(0, 0, 0, 0.06);
       --modal-backdrop: rgba(0, 0, 0, 0.36);
       --shadow-float: 0 16px 48px rgba(0, 0, 0, 0.10);
+      --trail-green: #16a34a;
+      --trail-green-bright: #15803d;
     }
 
     * {
@@ -238,7 +245,7 @@
       text-transform: uppercase;
       color: var(--text-secondary);
     }
-    .gps-pill {
+    .status-pill {
       display: inline-flex;
       align-items: center;
       gap: var(--s1);
@@ -248,15 +255,16 @@
       border: 1px solid var(--glass-border);
       font-size: var(--t-meta);
       color: var(--text-secondary);
+      white-space: nowrap;
     }
-    .gps-dot {
+    .status-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: var(--text-muted);
       transition: opacity 0.2s ease, background 0.2s ease;
     }
-    .gps-pill.active .gps-dot {
+    .status-pill.active .status-dot {
       background: var(--text-primary);
       animation: pulseDot 1.6s ease-in-out infinite;
     }
@@ -398,10 +406,15 @@
       font-size: var(--t-body);
       font-weight: 600;
     }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: var(--s1);
+    }
     .trail-frame {
       position: relative;
       width: 100%;
-      height: 224px;
+      height: 200px;
       border-radius: var(--r-md);
       background: var(--bg-elevated);
       border: 1px solid var(--glass-border);
@@ -423,6 +436,110 @@
       font-size: var(--t-meta);
       color: var(--text-muted);
       pointer-events: none;
+    }
+    .expand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--glass-border);
+      background: var(--glass-2);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.16s ease;
+    }
+    .expand-badge:hover {
+      background: var(--glass-3);
+    }
+    .expand-badge:active {
+      transform: scale(0.92);
+    }
+
+    /* Full-Screen Map View */
+    #view-map {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--bg-elevated);
+      display: none;
+      flex-direction: column;
+    }
+    #view-map.active {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+    #map-fullscreen-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #map-fullscreen-canvas:active {
+      cursor: grabbing;
+    }
+    .map-overlay-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--s2);
+      gap: var(--s1);
+      pointer-events: none;
+    }
+    .map-overlay-top > * {
+      pointer-events: auto;
+    }
+    .map-info-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s1);
+      padding: 0 var(--s2);
+      min-height: var(--s6);
+      border-radius: var(--r-pill);
+      background: var(--glass-2);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-highlight), var(--shadow-float);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      font-size: var(--t-meta);
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .map-green-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--trail-green);
+      box-shadow: 0 0 8px var(--trail-green);
+    }
+    .map-overlay-bottom {
+      position: absolute;
+      right: var(--s2);
+      bottom: var(--s3);
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s1);
+    }
+    .map-empty-full {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--s4);
+      font-size: var(--t-body);
+      color: var(--text-muted);
+      pointer-events: none;
+      z-index: 1;
     }
 
     /* Chart Card */
@@ -632,7 +749,7 @@
   </div>
 
   <main class="app-shell">
-    <!-- Main GPS Step Counter View -->
+    <!-- Main Step Counter View -->
     <section id="view-home" class="view active" aria-label="Step Counter">
       <header class="topbar">
         <h1 class="topbar-title" data-i18n="appTitle">कदम काउंटर</h1>
@@ -654,16 +771,16 @@
 
       <div class="glass-card hero-card">
         <div class="hero-meta-row">
-          <span class="label-meta" data-i18n="stepsLabel">कुल कदम (GPS)</span>
-          <span id="gps-pill" class="gps-pill">
-            <span class="gps-dot"></span>
-            <span id="gps-status-text">GPS बंद</span>
+          <span class="label-meta" data-i18n="stepsLabel">कुल कदम</span>
+          <span id="status-pill" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="status-text">बंद</span>
           </span>
         </div>
 
         <div class="hero-count-wrap">
           <div id="step-count" class="hero-count">0</div>
-          <div id="hero-sub" class="hero-sub" data-i18n="idleHint">चलना शुरू करने के लिए GPS चालू करें</div>
+          <div id="hero-sub" class="hero-sub" style="display:none;"></div>
         </div>
 
         <div class="split-stats">
@@ -672,14 +789,14 @@
             <span id="distance-value" class="mini-value">0 m</span>
           </div>
           <div class="mini-glass">
-            <span class="label-meta" data-i18n="accuracyLabel">सटीकता</span>
+            <span class="label-meta" data-i18n="gpsAccLabel">GPS सटीकता</span>
             <span id="accuracy-value" class="mini-value">—</span>
           </div>
         </div>
       </div>
 
       <div class="controls-stack">
-        <button id="btn-toggle-gps" class="primary-btn" type="button">
+        <button id="btn-toggle" class="primary-btn" type="button">
           <svg id="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none">
             <polygon points="6 4 20 12 6 20 6 4"></polygon>
           </svg>
@@ -687,7 +804,7 @@
             <rect x="6" y="4" width="4" height="16" rx="1"></rect>
             <rect x="14" y="4" width="4" height="16" rx="1"></rect>
           </svg>
-          <span id="toggle-gps-label" data-i18n="startGps">GPS शुरू करें</span>
+          <span id="toggle-label" data-i18n="startBtn">शुरू करें</span>
         </button>
 
         <button id="btn-reset" class="util-btn" type="button" disabled>
@@ -701,15 +818,25 @@
         </button>
       </div>
 
-      <!-- Live GPS Trail Map Card -->
+      <!-- Live GPS Trail Preview Card -->
       <div class="glass-card">
         <div class="card-header">
           <span class="card-title" data-i18n="trailTitle">लाइव रास्ता</span>
-          <span id="repeat-label" class="label-meta">—</span>
+          <div class="header-right">
+            <span id="repeat-label" class="label-meta">—</span>
+            <button id="btn-expand-map" class="expand-badge" type="button" aria-label="Open full screen map">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+            </button>
+          </div>
         </div>
-        <div class="trail-frame">
-          <canvas id="trail-canvas" aria-label="Live GPS route trail"></canvas>
-          <div id="trail-empty" class="trail-empty" data-i18n="trailEmpty">GPS शुरू होने पर पॉइंटर और पीछे लाइन यहाँ बनेगी</div>
+        <div id="trail-frame" class="trail-frame">
+          <canvas id="trail-canvas"></canvas>
+          <div id="trail-empty" class="trail-empty" data-i18n="trailEmpty">ट्रैकिंग शुरू होने पर हरी लाइन और पॉइंटर यहाँ दिखेंगे</div>
         </div>
       </div>
 
@@ -784,6 +911,44 @@
     </section>
   </main>
 
+  <!-- Full-Screen Interactive Route Map View -->
+  <section id="view-map" aria-label="Full screen route map">
+    <canvas id="map-fullscreen-canvas"></canvas>
+    <div id="map-empty-full" class="map-empty-full" data-i18n="trailEmpty">ट्रैकिंग शुरू होने पर हरी लाइन और पॉइंटर यहाँ दिखेंगे</div>
+
+    <header class="map-overlay-top">
+      <button class="icon-btn btn-back" type="button" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+      <div class="map-info-pill">
+        <span class="map-green-dot"></span>
+        <span id="map-stats-pill">0 कदम · 0 m</span>
+      </div>
+    </header>
+
+    <div class="map-overlay-bottom">
+      <button id="btn-map-zoom-in" class="icon-btn" type="button" aria-label="Zoom in">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button id="btn-map-zoom-out" class="icon-btn" type="button" aria-label="Zoom out">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button id="btn-map-recenter" class="icon-btn" type="button" aria-label="Fit entire route">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+        </svg>
+      </button>
+    </div>
+  </section>
+
   <!-- Custom In-App Reset Confirmation Sheet -->
   <div id="reset-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
     <div class="modal-sheet">
@@ -798,35 +963,42 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "gps_step_counter_v1";
-      const STRIDE_METERS = 0.75;      // Average walking step length
-      const MAX_ACCURACY_METERS = 35;  // Ignore coarse/noisy GPS fixes
-      const MAX_SPEED_MPS = 5.0;       // Ignore vehicle/teleport spikes (~18 km/h)
-      const VISIT_CELL_METERS = 8.0;   // Cell size for counting repeated visits
+      const STORAGE_KEY = "gps_step_counter_v2";
+      const STRIDE_METERS = 0.74;       // Average walking step length
+      const MAX_PROBE_ACCURACY = 80;    // Show live probe on trail up to 80m accuracy
+      const MAX_TRAIL_ACCURACY = 30;    // Only draw trail line when fix is crisp (<=30m)
+      const MIN_WALK_SPEED = 0.25;      // m/s (ignore standing jitter)
+      const MAX_WALK_SPEED = 3.8;       // m/s (~13.6 km/h, ignore spikes/vehicles)
+      const VISIT_CELL_METERS = 8.0;    // Cell size for repeat counts (2x, 3x...)
       const MAX_PATH_POINTS = 1500;
+
+      // Accelerometer peak detector tuning
+      const MIN_STEP_INTERVAL_MS = 300;
+      const MAX_STEP_INTERVAL_MS = 1800;
+      const BASE_STEP_THRESHOLD = 1.15;
 
       const I18N = {
         hi: {
           appTitle: "कदम काउंटर",
-          stepsLabel: "कुल कदम (GPS)",
-          gpsOff: "GPS बंद",
-          gpsSearching: "सिग्नल खोज रहा है…",
-          gpsActive: "GPS सक्रिय",
-          gpsWeak: "कमज़ोर सिग्नल",
-          gpsDenied: "लोकेशन अनुमति नहीं मिली",
-          gpsUnavailable: "GPS उपलब्ध नहीं है",
-          gpsTimeout: "सिग्नल टाइमआउट",
-          idleHint: "चलना शुरू करने के लिए GPS चालू करें",
-          searchingHint: "सटीक GPS लोकेशन लॉक हो रही है…",
-          trackingHint: "कदम अपने आप GPS दूरी से गिने जा रहे हैं",
-          weakHint: "खुले आसमान के नीचे चलें ताकि सिग्नल साफ़ मिले",
+          stepsLabel: "कुल कदम",
+          statusOff: "बंद",
+          statusSearching: "सिग्नल खोज रहा है…",
+          statusSensorGps: "सेंसर + GPS",
+          statusSensorOnly: "मोशन सेंसर",
+          statusGpsOnly: "केवल GPS",
+          statusDenied: "अनुमति नहीं मिली",
+          statusUnavailable: "सेंसर/GPS उपलब्ध नहीं",
+          sensorGpsHint: "सटीक कदम सेंसर से और रास्ता GPS से रिकॉर्ड हो रहा है",
+          sensorOnlyHint: "कदम सेंसर से गिने जा रहे हैं (साफ़ GPS के लिए बाहर चलें)",
+          gpsOnlyHint: "GPS दूरी से कदम गिने जा रहे हैं (खुले आसमान में चलें)",
+          deniedHint: "ब्राउज़र सेटिंग में लोकेशन / मोशन अनुमति दें",
           distanceLabel: "दूरी",
-          accuracyLabel: "सटीकता",
-          startGps: "GPS शुरू करें",
-          pauseGps: "GPS रोकें",
+          gpsAccLabel: "GPS सटीकता",
+          startBtn: "शुरू करें",
+          pauseBtn: "रोकें",
           reset: "रीसेट",
           trailTitle: "लाइव रास्ता",
-          trailEmpty: "GPS शुरू होने पर पॉइंटर और पीछे लाइन यहाँ बनेगी",
+          trailEmpty: "ट्रैकिंग शुरू होने पर हरी लाइन और पॉइंटर यहाँ दिखेंगे",
           repeatLabel: "अधिकतम: {n}×",
           singlePass: "1 बार",
           hourlyTitle: "हाल की गतिविधि",
@@ -844,25 +1016,25 @@
         },
         en: {
           appTitle: "Step Counter",
-          stepsLabel: "Total Steps (GPS)",
-          gpsOff: "GPS Off",
-          gpsSearching: "Searching…",
-          gpsActive: "GPS Active",
-          gpsWeak: "Weak Signal",
-          gpsDenied: "Permission Denied",
-          gpsUnavailable: "GPS Unavailable",
-          gpsTimeout: "Signal Timeout",
-          idleHint: "Start GPS to count steps automatically",
-          searchingHint: "Locking accurate GPS position…",
-          trackingHint: "Steps are counted automatically via GPS",
-          weakHint: "Move outdoors for a clearer GPS signal",
+          stepsLabel: "Total Steps",
+          statusOff: "Off",
+          statusSearching: "Locking…",
+          statusSensorGps: "Sensor + GPS",
+          statusSensorOnly: "Motion Sensor",
+          statusGpsOnly: "GPS Only",
+          statusDenied: "Permission Denied",
+          statusUnavailable: "No Sensor/GPS",
+          sensorGpsHint: "Steps via motion sensor • route trail via GPS",
+          sensorOnlyHint: "Counting steps via sensor (go outdoors for GPS trail)",
+          gpsOnlyHint: "Counting steps via smoothed GPS distance",
+          deniedHint: "Allow location & motion permission in browser settings",
           distanceLabel: "Distance",
-          accuracyLabel: "Accuracy",
-          startGps: "Start GPS",
-          pauseGps: "Pause GPS",
+          gpsAccLabel: "GPS Accuracy",
+          startBtn: "Start",
+          pauseBtn: "Pause",
           reset: "Reset",
           trailTitle: "Live Route",
-          trailEmpty: "Your pointer and trail line will appear here",
+          trailEmpty: "Your green trail line and pointer will appear here",
           repeatLabel: "Max: {n}×",
           singlePass: "1 pass",
           hourlyTitle: "Recent Activity",
@@ -883,21 +1055,47 @@
       let state = {
         distanceMeters: 0,
         steps: 0,
-        events: [], // { steps: number, dist: number, ts: number }
-        path: [],   // { lat: number, lng: number, ts: number }
+        events: [],
+        path: [],
         lang: "hi",
         theme: "dark"
       };
 
+      let isTracking = false;
       let watchId = null;
       let wakeLock = null;
-      let isTracking = false;
-      let lastPos = null; // { lat, lng, ts }
-      let lastAccuracy = null;
-      let gpsStatus = "off"; // off | searching | active | weak | denied | unavailable | timeout
       let currentView = "home";
       let pulsePhase = 0;
       let pulseRaf = null;
+
+      // Full-screen map camera (pan + zoom)
+      let mapZoom = 1;
+      let mapPanX = 0;
+      let mapPanY = 0;
+      let isDraggingMap = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let pinchStartDist = null;
+      let pinchStartZoom = 1;
+
+      // Sensor state (Accelerometer)
+      let motionListenerAttached = false;
+      let sensorHasFired = false;
+      let gravityEma = null;
+      let dynEma = 0;
+      let stepThreshold = BASE_STEP_THRESHOLD;
+      let peakArmed = false;
+      let currentPeakVal = 0;
+      let lastStepTs = 0;
+      let pendingFirstStep = false;
+      let stepsSinceLastGps = 0;
+
+      // GPS state
+      let gpsState = "off";
+      let lastAccuracy = null;
+      let smoothPos = null;
+      let lastTrailPos = null;
+      let gpsResidualDist = 0;
 
       function loadState() {
         try {
@@ -913,17 +1111,13 @@
               state.theme = parsed.theme === "light" ? "light" : "dark";
             }
           }
-        } catch (err) {
-          // Ignore restricted storage errors
-        }
+        } catch (err) {}
       }
 
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          // Ignore restricted storage errors
-        }
+        } catch (err) {}
       }
 
       function t(key) {
@@ -943,7 +1137,6 @@
         });
       }
 
-      // Haversine distance in meters
       function haversineMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const toRad = (deg) => (deg * Math.PI) / 180;
@@ -956,6 +1149,282 @@
         return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       }
 
+      function recordMovement(deltaDist, deltaSteps) {
+        const now = Date.now();
+        const last = state.events[state.events.length - 1];
+        if (last && now - last.ts < 60000) {
+          last.steps += deltaSteps;
+          last.dist += deltaDist;
+          last.ts = now;
+        } else {
+          state.events.push({ steps: deltaSteps, dist: deltaDist, ts: now });
+          if (state.events.length > 200) state.events = state.events.slice(-200);
+        }
+      }
+
+      function addSteps(count, distMeters) {
+        if (count <= 0) return;
+        state.steps += count;
+        state.distanceMeters += distMeters;
+        stepsSinceLastGps += count;
+        recordMovement(distMeters, count);
+        saveState();
+        renderStats(true);
+        renderChart();
+        renderHistory();
+      }
+
+      // =====================================================================
+      // 1. ACCELEROMETER STEP DETECTOR
+      // =====================================================================
+      function onDeviceMotion(ev) {
+        if (!isTracking) return;
+        const acc = ev.accelerationIncludingGravity;
+        if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
+
+        if (!sensorHasFired) {
+          sensorHasFired = true;
+          renderStatus();
+        }
+
+        const mag = Math.hypot(acc.x, acc.y, acc.z);
+        if (gravityEma === null) {
+          gravityEma = mag;
+          return;
+        }
+
+        gravityEma = gravityEma * 0.9 + mag * 0.1;
+        const linearDyn = mag - gravityEma;
+        dynEma = dynEma * 0.45 + linearDyn * 0.55;
+
+        const now = performance.now();
+        if (!peakArmed) {
+          if (dynEma >= stepThreshold) {
+            peakArmed = true;
+            currentPeakVal = dynEma;
+          }
+        } else {
+          if (dynEma > currentPeakVal) currentPeakVal = dynEma;
+          if (dynEma <= stepThreshold * 0.4) {
+            peakArmed = false;
+            const dt = now - lastStepTs;
+            const targetThresh = Math.max(0.95, Math.min(2.3, currentPeakVal * 0.48));
+            stepThreshold = stepThreshold * 0.8 + targetThresh * 0.2;
+            currentPeakVal = 0;
+
+            if (dt >= MIN_STEP_INTERVAL_MS) {
+              if (dt <= MAX_STEP_INTERVAL_MS) {
+                if (pendingFirstStep) {
+                  pendingFirstStep = false;
+                  addSteps(2, STRIDE_METERS * 2);
+                } else {
+                  addSteps(1, STRIDE_METERS);
+                }
+              } else {
+                pendingFirstStep = true;
+              }
+              lastStepTs = now;
+            }
+          }
+        }
+      }
+
+      async function requestMotionPermissionAndAttach() {
+        if (typeof DeviceMotionEvent === "undefined") return false;
+        try {
+          if (typeof DeviceMotionEvent.requestPermission === "function") {
+            const res = await DeviceMotionEvent.requestPermission();
+            if (res !== "granted") return false;
+          }
+        } catch (err) {
+          return false;
+        }
+        if (!motionListenerAttached) {
+          window.addEventListener("devicemotion", onDeviceMotion, { passive: true });
+          motionListenerAttached = true;
+        }
+        return true;
+      }
+
+      function detachMotionListener() {
+        if (motionListenerAttached) {
+          window.removeEventListener("devicemotion", onDeviceMotion);
+          motionListenerAttached = false;
+        }
+        gravityEma = null;
+        dynEma = 0;
+        peakArmed = false;
+        currentPeakVal = 0;
+        pendingFirstStep = false;
+        stepThreshold = BASE_STEP_THRESHOLD;
+      }
+
+      // =====================================================================
+      // 2. SMOOTHED GPS ROUTE TRACKER
+      // =====================================================================
+      function pushPathPoint(lat, lng, ts) {
+        state.path.push({ lat, lng, ts });
+        if (state.path.length > MAX_PATH_POINTS) {
+          state.path = state.path.slice(-MAX_PATH_POINTS);
+        }
+      }
+
+      function onPosition(pos) {
+        if (!isTracking) return;
+        const { latitude, longitude, accuracy } = pos.coords;
+        const ts = pos.timestamp || Date.now();
+        lastAccuracy = Number.isFinite(accuracy) ? Math.round(accuracy) : null;
+
+        if (!Number.isFinite(accuracy) || accuracy > MAX_PROBE_ACCURACY) {
+          gpsState = "weak";
+          renderStatus();
+          return;
+        }
+
+        if (!smoothPos) {
+          smoothPos = { lat: latitude, lng: longitude, ts };
+        } else {
+          const alpha = Math.max(0.2, Math.min(0.65, 10 / Math.max(accuracy, 8)));
+          smoothPos = {
+            lat: smoothPos.lat + alpha * (latitude - smoothPos.lat),
+            lng: smoothPos.lng + alpha * (longitude - smoothPos.lng),
+            ts
+          };
+        }
+
+        if (!lastTrailPos) {
+          lastTrailPos = { lat: smoothPos.lat, lng: smoothPos.lng, ts };
+          pushPathPoint(smoothPos.lat, smoothPos.lng, ts);
+          gpsState = accuracy <= MAX_TRAIL_ACCURACY ? "active" : "weak";
+          saveState();
+          renderStatus();
+          renderAllTrails();
+          return;
+        }
+
+        gpsState = accuracy <= MAX_TRAIL_ACCURACY ? "active" : "weak";
+
+        if (accuracy <= MAX_TRAIL_ACCURACY) {
+          const dt = Math.max(0.5, (ts - lastTrailPos.ts) / 1000);
+          const dist = haversineMeters(lastTrailPos.lat, lastTrailPos.lng, smoothPos.lat, smoothPos.lng);
+          const speed = dist / dt;
+          const minMove = Math.max(1.8, Math.min(accuracy * 0.25, 4.5));
+
+          if (speed > MAX_WALK_SPEED) {
+            lastTrailPos = { lat: smoothPos.lat, lng: smoothPos.lng, ts };
+            renderStatus();
+            return;
+          }
+
+          const walkingConfirmed = sensorHasFired
+            ? (stepsSinceLastGps > 0 || dist >= Math.max(4.5, accuracy * 0.5))
+            : (speed >= MIN_WALK_SPEED && dist >= minMove);
+
+          if (dist >= minMove && walkingConfirmed) {
+            lastTrailPos = { lat: smoothPos.lat, lng: smoothPos.lng, ts };
+            pushPathPoint(smoothPos.lat, smoothPos.lng, ts);
+
+            if (sensorHasFired) {
+              if (stepsSinceLastGps > 0 && accuracy <= 20) {
+                const expectedDist = stepsSinceLastGps * STRIDE_METERS;
+                const diff = dist - expectedDist;
+                if (Math.abs(diff) < expectedDist * 0.8) {
+                  state.distanceMeters = Math.max(0, state.distanceMeters + diff * 0.35);
+                }
+              }
+              stepsSinceLastGps = 0;
+              saveState();
+              renderStats(false);
+            } else {
+              gpsResidualDist += dist;
+              const gpsSteps = Math.floor(gpsResidualDist / STRIDE_METERS);
+              gpsResidualDist -= gpsSteps * STRIDE_METERS;
+              if (gpsSteps > 0) addSteps(gpsSteps, dist);
+              else saveState();
+            }
+            renderAllTrails();
+          }
+        }
+
+        renderStatus();
+      }
+
+      function onGeoError(err) {
+        if (!isTracking) return;
+        if (err.code === 1) gpsState = "denied";
+        else if (err.code === 2) gpsState = "unavailable";
+        else gpsState = "weak";
+        renderStatus();
+      }
+
+      async function requestWakeLock() {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLock = await navigator.wakeLock.request("screen");
+          }
+        } catch (e) {
+          wakeLock = null;
+        }
+      }
+
+      function releaseWakeLock() {
+        try {
+          if (wakeLock) {
+            wakeLock.release();
+            wakeLock = null;
+          }
+        } catch (e) {}
+      }
+
+      function startTracking() {
+        isTracking = true;
+        sensorHasFired = false;
+        smoothPos = null;
+        lastTrailPos = null;
+        stepsSinceLastGps = 0;
+        gpsResidualDist = 0;
+        lastStepTs = 0;
+        pendingFirstStep = false;
+        gpsState = navigator.geolocation ? "searching" : "unavailable";
+
+        requestMotionPermissionAndAttach();
+        requestWakeLock();
+        ensurePulseLoop();
+
+        if (navigator.geolocation) {
+          watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, {
+            enableHighAccuracy: true,
+            maximumAge: 1000,
+            timeout: 15000
+          });
+        }
+        renderStatus();
+      }
+
+      function stopTracking() {
+        if (watchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
+        detachMotionListener();
+        isTracking = false;
+        sensorHasFired = false;
+        smoothPos = null;
+        lastTrailPos = null;
+        gpsState = "off";
+        releaseWakeLock();
+        renderStatus();
+        renderAllTrails();
+      }
+
+      function toggleTracking() {
+        if (isTracking) stopTracking();
+        else startTracking();
+      }
+
+      // =====================================================================
+      // 3. SHARED GREEN TRAIL RENDERER (Preview Card + Full-Screen Map)
+      // =====================================================================
       function projectPoints(path) {
         if (!path.length) return [];
         const origin = path[0];
@@ -1001,12 +1470,8 @@
         return 1000;
       }
 
-      function renderTrail() {
-        const canvas = document.getElementById("trail-canvas");
-        const emptyEl = document.getElementById("trail-empty");
-        const repeatLabel = document.getElementById("repeat-label");
-        if (!canvas) return;
-
+      function drawTrailOnCanvas(canvas, emptyEl, isFullscreen) {
+        if (!canvas) return 1;
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(1, Math.round(rect.width));
         const h = Math.max(1, Math.round(rect.height));
@@ -1023,43 +1488,38 @@
 
         const isDark = state.theme === "dark";
         const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(10,10,12,0.06)";
-        const lineBase = isDark ? "rgba(245,245,245,0.42)" : "rgba(10,10,12,0.34)";
-        const lineHot = isDark ? "rgba(245,245,245,0.92)" : "rgba(10,10,12,0.88)";
-        const fg = isDark ? "#f5f5f5" : "#0a0a0c";
+        const greenMain = isDark ? "#22c55e" : "#16a34a";
+        const greenBright = isDark ? "#4ade80" : "#15803d";
+        const greenGlow = isDark ? "rgba(34,197,94,0.38)" : "rgba(22,163,74,0.22)";
         const bgDot = isDark ? "#0a0a0c" : "#ffffff";
-        const metaColor = isDark ? "rgba(245,245,245,0.52)" : "rgba(10,10,12,0.52)";
+        const metaColor = isDark ? "rgba(245,245,245,0.58)" : "rgba(10,10,12,0.58)";
 
-        // Subtle 24px grid
+        // Subtle grid
+        const gridStep = isFullscreen ? 32 : 24;
         ctx.strokeStyle = gridColor;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let gx = 24; gx < w; gx += 24) {
+        for (let gx = gridStep; gx < w; gx += gridStep) {
           ctx.moveTo(gx + 0.5, 0);
           ctx.lineTo(gx + 0.5, h);
         }
-        for (let gy = 24; gy < h; gy += 24) {
+        for (let gy = gridStep; gy < h; gy += gridStep) {
           ctx.moveTo(0, gy + 0.5);
           ctx.lineTo(w, gy + 0.5);
         }
         ctx.stroke();
 
         if (!state.path.length) {
-          emptyEl.style.display = "flex";
-          repeatLabel.textContent = "—";
-          return;
+          if (emptyEl) emptyEl.style.display = "flex";
+          return 1;
         }
-        emptyEl.style.display = "none";
+        if (emptyEl) emptyEl.style.display = "none";
 
         const pts = projectPoints(state.path);
         const { cellVisits, cellCenters } = computeVisitCounts(pts);
         let maxVisits = 1;
         cellVisits.forEach(v => { if (v > maxVisits) maxVisits = v; });
 
-        repeatLabel.textContent = maxVisits > 1
-          ? t("repeatLabel").replace("{n}", String(maxVisits))
-          : t("singlePass");
-
-        // Compute bounds
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (const p of pts) {
           if (p.x < minX) minX = p.x;
@@ -1071,17 +1531,34 @@
         const spanY = Math.max(24, maxY - minY);
         const midX = (minX + maxX) * 0.5;
         const midY = (minY + maxY) * 0.5;
-        const pad = 28;
-        const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+        const pad = isFullscreen ? 64 : 28;
+        const baseScale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+        const scale = isFullscreen ? baseScale * mapZoom : baseScale;
+        const panX = isFullscreen ? mapPanX : 0;
+        const panY = isFullscreen ? mapPanY : 0;
 
         const toScreen = (p) => ({
-          sx: w * 0.5 + (p.x - midX) * scale,
-          sy: h * 0.5 - (p.y - midY) * scale
+          sx: w * 0.5 + (p.x - midX) * scale + panX,
+          sy: h * 0.5 - (p.y - midY) * scale + panY
         });
 
-        // Draw trail segments (brighter/thicker on revisited cells)
+        // Soft outer green glow along the entire path
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+        if (pts.length >= 2) {
+          ctx.beginPath();
+          const s0 = toScreen(pts[0]);
+          ctx.moveTo(s0.sx, s0.sy);
+          for (let i = 1; i < pts.length; i++) {
+            const si = toScreen(pts[i]);
+            ctx.lineTo(si.sx, si.sy);
+          }
+          ctx.strokeStyle = greenGlow;
+          ctx.lineWidth = isFullscreen ? 12 : 8;
+          ctx.stroke();
+        }
+
+        // Crisp highlighted GREEN route line (thicker/brighter on repeats)
         for (let i = 1; i < pts.length; i++) {
           const a = toScreen(pts[i - 1]);
           const b = toScreen(pts[i]);
@@ -1093,95 +1570,94 @@
           ctx.moveTo(a.sx, a.sy);
           ctx.lineTo(b.sx, b.sy);
           if (visits >= 2) {
-            ctx.strokeStyle = lineHot;
-            ctx.lineWidth = Math.min(5, 2.5 + (visits - 1) * 0.8);
+            ctx.strokeStyle = greenBright;
+            ctx.lineWidth = Math.min(isFullscreen ? 7 : 5.5, (isFullscreen ? 4.5 : 3.5) + (visits - 1) * 0.8);
           } else {
-            ctx.strokeStyle = lineBase;
-            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = greenMain;
+            ctx.lineWidth = isFullscreen ? 4 : 3;
           }
           ctx.stroke();
         }
 
-        // Draw Start marker (hollow ring)
+        // Start marker
         const start = toScreen(pts[0]);
         ctx.beginPath();
-        ctx.arc(start.sx, start.sy, 5, 0, Math.PI * 2);
+        ctx.arc(start.sx, start.sy, isFullscreen ? 6 : 4.5, 0, Math.PI * 2);
         ctx.fillStyle = bgDot;
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = lineBase;
+        ctx.strokeStyle = greenMain;
         ctx.stroke();
 
-        // Draw Repeat badges (2×, 3×...)
-        ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        // Repeat badges (2×, 3×...)
+        ctx.font = `600 ${isFullscreen ? 12 : 11}px -apple-system, BlinkMacSystemFont, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         let badgesDrawn = 0;
+        const maxBadges = isFullscreen ? 16 : 6;
         cellVisits.forEach((count, key) => {
-          if (count < 2 || badgesDrawn >= 8) return;
+          if (count < 2 || badgesDrawn >= maxBadges) return;
           const center = cellCenters.get(key);
           const sp = toScreen(center);
           const label = `${count}×`;
-          const bw = 24;
-          const bh = 16;
-          ctx.fillStyle = fg;
+          const bw = isFullscreen ? 28 : 24;
+          const bh = isFullscreen ? 18 : 16;
+          ctx.fillStyle = greenBright;
           ctx.beginPath();
-          ctx.roundRect(sp.sx - bw / 2, sp.sy - bh - 6, bw, bh, 8);
+          ctx.roundRect(sp.sx - bw / 2, sp.sy - bh - 8, bw, bh, 9);
           ctx.fill();
-          ctx.fillStyle = bgDot;
-          ctx.fillText(label, sp.sx, sp.sy - bh / 2 - 5.5);
+          ctx.fillStyle = "#050506";
+          ctx.fillText(label, sp.sx, sp.sy - bh / 2 - 7.5);
           badgesDrawn++;
         });
 
-        // Draw Live Probe at latest point
+        // Live Probe with green pulsing halo
         const cur = toScreen(pts[pts.length - 1]);
         const pulse = isTracking ? 0.5 + 0.5 * Math.sin(pulsePhase) : 0;
-        const haloR = isTracking ? 10 + pulse * 10 : 10;
+        const haloR = (isFullscreen ? 14 : 10) + (isTracking ? pulse * 10 : 0);
 
         ctx.beginPath();
         ctx.arc(cur.sx, cur.sy, haloR, 0, Math.PI * 2);
         ctx.fillStyle = isDark
-          ? `rgba(245,245,245,${isTracking ? 0.22 - pulse * 0.14 : 0.14})`
-          : `rgba(10,10,12,${isTracking ? 0.18 - pulse * 0.11 : 0.12})`;
+          ? `rgba(34,197,94,${isTracking ? 0.30 - pulse * 0.16 : 0.20})`
+          : `rgba(22,163,74,${isTracking ? 0.24 - pulse * 0.12 : 0.16})`;
         ctx.fill();
 
-        // Direction chevron if moved
+        // Direction arrow
         if (pts.length >= 2) {
           const prev = toScreen(pts[pts.length - 2]);
           const dx = cur.sx - prev.sx;
           const dy = cur.sy - prev.sy;
-          const len = Math.hypot(dx, dy);
-          if (len > 1) {
+          if (Math.hypot(dx, dy) > 1) {
             const angle = Math.atan2(dy, dx);
             ctx.save();
             ctx.translate(cur.sx, cur.sy);
             ctx.rotate(angle);
             ctx.beginPath();
-            ctx.moveTo(11, 0);
-            ctx.lineTo(4, -4);
-            ctx.lineTo(4, 4);
+            ctx.moveTo(isFullscreen ? 14 : 11, 0);
+            ctx.lineTo(5, -5);
+            ctx.lineTo(5, 5);
             ctx.closePath();
-            ctx.fillStyle = fg;
+            ctx.fillStyle = greenBright;
             ctx.fill();
             ctx.restore();
           }
         }
 
-        // Solid probe core
+        // Probe dot
         ctx.beginPath();
-        ctx.arc(cur.sx, cur.sy, 6, 0, Math.PI * 2);
-        ctx.fillStyle = fg;
+        ctx.arc(cur.sx, cur.sy, isFullscreen ? 7.5 : 6, 0, Math.PI * 2);
+        ctx.fillStyle = greenBright;
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.strokeStyle = bgDot;
         ctx.stroke();
 
         // Scale bar bottom-left
-        const metersPerPx = 1 / scale;
-        const barMeters = pickNiceScale(metersPerPx);
+        const barMeters = pickNiceScale(1 / scale);
         const barPx = Math.max(24, Math.min(96, barMeters * scale));
-        const bx = 12;
-        const by = h - 12;
+        const bx = isFullscreen ? 16 : 12;
+        const by = h - (isFullscreen ? 24 : 12);
         ctx.strokeStyle = metaColor;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -1193,8 +1669,37 @@
         ctx.fillStyle = metaColor;
         ctx.textAlign = "left";
         ctx.textBaseline = "bottom";
-        ctx.font = "500 11px -apple-system, BlinkMacSystemFont, sans-serif";
-        ctx.fillText(barMeters >= 1000 ? `${barMeters / 1000} km` : `${barMeters} m`, bx, by - 5);
+        ctx.font = "500 12px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(barMeters >= 1000 ? `${barMeters / 1000} km` : `${barMeters} m`, bx, by - 6);
+
+        return maxVisits;
+      }
+
+      function renderAllTrails() {
+        const repeatLabel = document.getElementById("repeat-label");
+        const maxV = drawTrailOnCanvas(
+          document.getElementById("trail-canvas"),
+          document.getElementById("trail-empty"),
+          false
+        );
+        if (!state.path.length) {
+          repeatLabel.textContent = "—";
+        } else {
+          repeatLabel.textContent = maxV > 1
+            ? t("repeatLabel").replace("{n}", String(maxV))
+            : t("singlePass");
+        }
+
+        if (currentView === "map") {
+          drawTrailOnCanvas(
+            document.getElementById("map-fullscreen-canvas"),
+            document.getElementById("map-empty-full"),
+            true
+          );
+          document.getElementById("map-stats-pill").textContent =
+            `${t("stepsUnit").replace("{n}", String(state.steps))} · ${formatDistance(state.distanceMeters)}` +
+            (maxV > 1 ? ` · ${maxV}×` : "");
+        }
       }
 
       function ensurePulseLoop() {
@@ -1202,158 +1707,72 @@
         const tick = () => {
           if (!isTracking) {
             pulseRaf = null;
-            renderTrail();
+            renderAllTrails();
             return;
           }
           pulsePhase += 0.08;
-          if (currentView === "home") renderTrail();
+          if (currentView === "home" || currentView === "map") renderAllTrails();
           pulseRaf = requestAnimationFrame(tick);
         };
         pulseRaf = requestAnimationFrame(tick);
       }
 
-      async function requestWakeLock() {
-        try {
-          if ("wakeLock" in navigator) {
-            wakeLock = await navigator.wakeLock.request("screen");
-          }
-        } catch (e) {
-          wakeLock = null;
-        }
+      // =====================================================================
+      // 4. FULL-SCREEN MAP PAN & ZOOM CONTROLS
+      // =====================================================================
+      function resetMapCamera() {
+        mapZoom = 1;
+        mapPanX = 0;
+        mapPanY = 0;
+        renderAllTrails();
       }
 
-      function releaseWakeLock() {
-        try {
-          if (wakeLock) {
-            wakeLock.release();
-            wakeLock = null;
-          }
-        } catch (e) {}
-      }
-
-      function recordMovement(deltaDist, deltaSteps) {
-        const now = Date.now();
-        const last = state.events[state.events.length - 1];
-        if (last && now - last.ts < 60000) {
-          last.steps += deltaSteps;
-          last.dist += deltaDist;
-          last.ts = now;
-        } else {
-          state.events.push({ steps: deltaSteps, dist: deltaDist, ts: now });
-          if (state.events.length > 200) state.events = state.events.slice(-200);
-        }
-      }
-
-      function pushPathPoint(lat, lng, ts) {
-        state.path.push({ lat, lng, ts });
-        if (state.path.length > MAX_PATH_POINTS) {
-          state.path = state.path.slice(-MAX_PATH_POINTS);
-        }
-      }
-
-      function onPosition(pos) {
-        if (!isTracking) return;
-        const { latitude, longitude, accuracy } = pos.coords;
-        const ts = pos.timestamp || Date.now();
-        lastAccuracy = Number.isFinite(accuracy) ? Math.round(accuracy) : null;
-
-        if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY_METERS) {
-          gpsStatus = "weak";
-          renderStatus();
-          return;
-        }
-
-        gpsStatus = "active";
-
-        if (!lastPos) {
-          lastPos = { lat: latitude, lng: longitude, ts };
-          pushPathPoint(latitude, longitude, ts);
-          saveState();
-          renderAll(false);
-          return;
-        }
-
-        const dt = Math.max(0.5, (ts - lastPos.ts) / 1000);
-        const dist = haversineMeters(lastPos.lat, lastPos.lng, latitude, longitude);
-        const speed = dist / dt;
-        const minThreshold = Math.max(2.0, Math.min(accuracy * 0.35, 6.0));
-
-        if (speed > MAX_SPEED_MPS) {
-          lastPos = { lat: latitude, lng: longitude, ts };
-          renderStatus();
-          return;
-        }
-
-        if (dist >= minThreshold) {
-          const prevSteps = state.steps;
-          state.distanceMeters += dist;
-          state.steps = Math.round(state.distanceMeters / STRIDE_METERS);
-          const addedSteps = state.steps - prevSteps;
-          lastPos = { lat: latitude, lng: longitude, ts };
-          pushPathPoint(latitude, longitude, ts);
-
-          if (addedSteps > 0) {
-            recordMovement(dist, addedSteps);
-            saveState();
-            renderAll(true);
-            return;
-          }
-          saveState();
-          renderTrail();
-        }
-
-        renderStatus();
-      }
-
-      function onGeoError(err) {
-        if (!isTracking) return;
-        if (err.code === 1) {
-          gpsStatus = "denied";
-          stopTracking(false);
-        } else if (err.code === 2) {
-          gpsStatus = "unavailable";
-        } else if (err.code === 3) {
-          gpsStatus = "timeout";
-        }
-        renderStatus();
-      }
-
-      function startTracking() {
-        if (!navigator.geolocation) {
-          gpsStatus = "unavailable";
-          renderStatus();
-          return;
-        }
-        isTracking = true;
-        lastPos = null;
-        gpsStatus = "searching";
-        requestWakeLock();
-        ensurePulseLoop();
-        renderStatus();
-
-        watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, {
-          enableHighAccuracy: true,
-          maximumAge: 1000,
-          timeout: 15000
+      function bindMapGestures() {
+        const c = document.getElementById("map-fullscreen-canvas");
+        c.addEventListener("pointerdown", (e) => {
+          isDraggingMap = true;
+          dragStartX = e.clientX - mapPanX;
+          dragStartY = e.clientY - mapPanY;
+          c.setPointerCapture(e.pointerId);
         });
-      }
+        c.addEventListener("pointermove", (e) => {
+          if (!isDraggingMap) return;
+          mapPanX = e.clientX - dragStartX;
+          mapPanY = e.clientY - dragStartY;
+          renderAllTrails();
+        });
+        const endDrag = () => { isDraggingMap = false; };
+        c.addEventListener("pointerup", endDrag);
+        c.addEventListener("pointercancel", endDrag);
 
-      function stopTracking(resetStatus = true) {
-        if (watchId !== null && navigator.geolocation) {
-          navigator.geolocation.clearWatch(watchId);
-          watchId = null;
-        }
-        isTracking = false;
-        lastPos = null;
-        releaseWakeLock();
-        if (resetStatus) gpsStatus = "off";
-        renderStatus();
-        renderTrail();
-      }
+        c.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.18 : 0.85;
+          mapZoom = Math.max(0.4, Math.min(8, mapZoom * factor));
+          renderAllTrails();
+        }, { passive: false });
 
-      function toggleTracking() {
-        if (isTracking) stopTracking(true);
-        else startTracking();
+        c.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 2) {
+            isDraggingMap = false;
+            pinchStartDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            pinchStartZoom = mapZoom;
+          }
+        }, { passive: true });
+        c.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 2 && pinchStartDist) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            mapZoom = Math.max(0.4, Math.min(8, pinchStartZoom * (dist / pinchStartDist)));
+            renderAllTrails();
+          }
+        }, { passive: true });
+        c.addEventListener("touchend", () => { pinchStartDist = null; }, { passive: true });
       }
 
       // Navigation synced with browser/Android back button
@@ -1362,8 +1781,13 @@
         document.querySelectorAll(".view").forEach(v => {
           v.classList.toggle("active", v.id === "view-" + name);
         });
-        if (name === "home") {
-          requestAnimationFrame(renderTrail);
+        document.getElementById("view-map").classList.toggle("active", name === "map");
+
+        if (name === "map") {
+          resetMapCamera();
+          requestAnimationFrame(renderAllTrails);
+        } else if (name === "home") {
+          requestAnimationFrame(renderAllTrails);
         }
         if (pushHistory) {
           try {
@@ -1399,39 +1823,48 @@
       }
 
       function renderStatus() {
-        const pill = document.getElementById("gps-pill");
-        const statusEl = document.getElementById("gps-status-text");
+        const pill = document.getElementById("status-pill");
+        const statusEl = document.getElementById("status-text");
         const subEl = document.getElementById("hero-sub");
         const accEl = document.getElementById("accuracy-value");
-        const btn = document.getElementById("btn-toggle-gps");
-        const btnLabel = document.getElementById("toggle-gps-label");
+        const btn = document.getElementById("btn-toggle");
+        const btnLabel = document.getElementById("toggle-label");
         const iconPlay = document.getElementById("icon-play");
         const iconPause = document.getElementById("icon-pause");
 
-        pill.classList.toggle("active", isTracking && (gpsStatus === "active" || gpsStatus === "searching"));
+        pill.classList.toggle("active", isTracking);
 
-        const statusMap = {
-          off: "gpsOff",
-          searching: "gpsSearching",
-          active: "gpsActive",
-          weak: "gpsWeak",
-          denied: "gpsDenied",
-          unavailable: "gpsUnavailable",
-          timeout: "gpsTimeout"
-        };
-        statusEl.textContent = t(statusMap[gpsStatus] || "gpsOff");
-
-        if (gpsStatus === "searching") subEl.textContent = t("searchingHint");
-        else if (gpsStatus === "active") subEl.textContent = t("trackingHint");
-        else if (gpsStatus === "weak") subEl.textContent = t("weakHint");
-        else if (gpsStatus === "denied") subEl.textContent = t("gpsDenied");
-        else if (gpsStatus === "unavailable") subEl.textContent = t("gpsUnavailable");
-        else subEl.textContent = t("idleHint");
+        if (!isTracking) {
+          statusEl.textContent = t("statusOff");
+          subEl.textContent = "";
+          subEl.style.display = "none";
+        } else {
+          subEl.style.display = "block";
+          if (sensorHasFired && gpsState === "active") {
+            statusEl.textContent = t("statusSensorGps");
+            subEl.textContent = t("sensorGpsHint");
+          } else if (sensorHasFired) {
+            statusEl.textContent = t("statusSensorOnly");
+            subEl.textContent = t("sensorOnlyHint");
+          } else if (gpsState === "active") {
+            statusEl.textContent = t("statusGpsOnly");
+            subEl.textContent = t("gpsOnlyHint");
+          } else if (gpsState === "denied") {
+            statusEl.textContent = t("statusDenied");
+            subEl.textContent = t("deniedHint");
+          } else if (gpsState === "unavailable") {
+            statusEl.textContent = t("statusUnavailable");
+            subEl.textContent = t("deniedHint");
+          } else {
+            statusEl.textContent = t("statusSearching");
+            subEl.textContent = t("sensorOnlyHint");
+          }
+        }
 
         accEl.textContent = lastAccuracy !== null && isTracking ? `±${lastAccuracy} m` : "—";
 
         btn.classList.toggle("tracking", isTracking);
-        btnLabel.textContent = isTracking ? t("pauseGps") : t("startGps");
+        btnLabel.textContent = isTracking ? t("pauseBtn") : t("startBtn");
         iconPlay.style.display = isTracking ? "none" : "block";
         iconPause.style.display = isTracking ? "block" : "none";
       }
@@ -1511,7 +1944,7 @@
         renderThemeAndLang();
         renderStats(animate);
         renderStatus();
-        renderTrail();
+        renderAllTrails();
         renderChart();
         renderHistory();
       }
@@ -1525,7 +1958,7 @@
       }
 
       function confirmReset() {
-        stopTracking(true);
+        stopTracking();
         state.distanceMeters = 0;
         state.steps = 0;
         state.events = [];
@@ -1537,13 +1970,25 @@
       }
 
       // Bind Controls
-      document.getElementById("btn-toggle-gps").addEventListener("click", toggleTracking);
+      document.getElementById("btn-toggle").addEventListener("click", toggleTracking);
       document.getElementById("btn-reset").addEventListener("click", openResetModal);
       document.getElementById("btn-cancel-reset").addEventListener("click", closeResetModal);
       document.getElementById("btn-confirm-reset").addEventListener("click", confirmReset);
       document.getElementById("reset-modal").addEventListener("click", (e) => {
         if (e.target.id === "reset-modal") closeResetModal();
       });
+
+      document.getElementById("btn-expand-map").addEventListener("click", () => showView("map"));
+
+      document.getElementById("btn-map-zoom-in").addEventListener("click", () => {
+        mapZoom = Math.min(8, mapZoom * 1.3);
+        renderAllTrails();
+      });
+      document.getElementById("btn-map-zoom-out").addEventListener("click", () => {
+        mapZoom = Math.max(0.4, mapZoom / 1.3);
+        renderAllTrails();
+      });
+      document.getElementById("btn-map-recenter").addEventListener("click", resetMapCamera);
 
       document.getElementById("btn-open-settings").addEventListener("click", () => showView("settings"));
       document.getElementById("btn-open-history").addEventListener("click", () => showView("history"));
@@ -1568,13 +2013,10 @@
         state.theme = state.theme === "dark" ? "light" : "dark";
         saveState();
         renderThemeAndLang();
-        renderTrail();
+        renderAllTrails();
       });
 
-      window.addEventListener("resize", () => {
-        if (currentView === "home") renderTrail();
-      });
-
+      window.addEventListener("resize", renderAllTrails);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && isTracking) {
           requestWakeLock();
@@ -1582,6 +2024,7 @@
       });
 
       // Init
+      bindMapGestures();
       loadState();
       try {
         history.replaceState({ view: "home" }, "", "#home");
